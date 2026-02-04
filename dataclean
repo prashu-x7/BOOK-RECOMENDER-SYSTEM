@@ -1,0 +1,60 @@
+books['Image-URL-M'][1]
+users.head()
+ratings.head()
+print(books.shape)
+print(ratings.shape)
+print(users.shape)
+books.isnull().sum()
+users.isnull().sum()
+ratings.isnull().sum()
+books.duplicated().sum()
+users.duplicated().sum()
+ratings.duplicated().sum()
+ratings_with_name = ratings.merge(books,on='ISBN')
+num_rating_df = ratings_with_name.groupby('Book-Title').count()['Book-Rating'].reset_index() #Count total ratings for each book
+num_rating_df.rename(columns={'Book-Rating':'num_ratings'},inplace=True)
+num_rating_df
+avg_rating_df = ratings_with_name.groupby('Book-Title').mean()['Book-Rating'].reset_index() #Calculate average rating per book
+avg_rating_df.rename(columns={'Book-Rating':'avg_rating'},inplace=True)
+avg_rating_df
+popular_df = num_rating_df.merge(avg_rating_df,on='Book-Title') #Combine Popularity + Average Rating
+popular_df
+popular_df = popular_df[popular_df['num_ratings']>=250].sort_values('avg_rating',ascending=False).head(50) #Filter books with more than 250 ratings
+popular_df = popular_df.merge(books,on='Book-Title').drop_duplicates('Book-Title')[['Book-Title','Book-Author','Image-URL-M','num_ratings','avg_rating']]
+popular_df['Image-URL-M'][0]
+x = ratings_with_name.groupby('User-ID').count()['Book-Rating'] > 200 #Remove inactive users (less than 200 ratings)
+padhe_likhe_users = x[x].index #IDs of users who have rated more than 200 books
+filtered_rating = ratings_with_name[ratings_with_name['User-ID'].isin(padhe_likhe_users)]
+y = filtered_rating.groupby('Book-Title').count()['Book-Rating']>=50 #Remove unpopular books (less than 50 ratings)
+famous_books = y[y].index #Titles of books which have been rated by more than 50 users
+final_ratings = filtered_rating[filtered_rating['Book-Title'].isin(famous_books)] #Keep only popular books (50+ ratings)
+pt = final_ratings.pivot_table(index='Book-Title',columns='User-ID',values='Book-Rating') #Create pivot table
+pt.fillna(0,inplace=True) #Replace NaN values with 0
+pt
+from sklearn.metrics.pairwise import cosine_similarity
+similarity_scores = cosine_similarity(pt) #Compute similarity score between books
+similarity_scores.shape
+def recommend(book_name):
+    # index fetch
+    index = np.where(pt.index==book_name)[0][0] #Get the index of the book that matches the title
+    similar_items = sorted(list(enumerate(similarity_scores[index])),key=lambda x:x[1],reverse=True)[1:5] #Get a list of similar books
+    
+    data = []
+    for i in similar_items:
+        item = []
+        temp_df = books[books['Book-Title'] == pt.index[i[0]]]
+        item.extend(list(temp_df.drop_duplicates('Book-Title')['Book-Title'].values))
+        item.extend(list(temp_df.drop_duplicates('Book-Title')['Book-Author'].values))
+        item.extend(list(temp_df.drop_duplicates('Book-Title')['Image-URL-M'].values))
+        
+        data.append(item)
+    
+    return data
+recommend('1984')
+pt.index[545]
+import pickle
+pickle.dump(popular_df,open('popular.pkl','wb'))
+books.drop_duplicates('Book-Title')
+pickle.dump(pt,open('pt.pkl','wb'))
+pickle.dump(books,open('books.pkl','wb'))
+pickle.dump(similarity_scores,open('similarity_scores.pkl','wb'))
