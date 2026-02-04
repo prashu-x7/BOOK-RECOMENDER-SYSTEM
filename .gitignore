@@ -1,0 +1,15 @@
+*.pkl
+*.csv
+.venv/
+venv/
+__pycache__/
+.env
+.idea/
+*.pyc
+*.pyo
+.DS_Store
+/.vscode/
+env/
+/.pytest_cache/
+logs/
+*.log
